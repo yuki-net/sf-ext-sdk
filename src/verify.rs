@@ -9,11 +9,11 @@
 //!
 //! 戻り値は問題の一覧で、空なら合格である。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-use crate::method::MethodEffect;
+use crate::method::{MethodEffect, validate_method_name};
 use crate::openrpc::{self, EFFECT_EXTENSION, NOTIFICATIONS_EXTENSION, OPENRPC_VERSION};
 use crate::{HOST_NAMESPACE_PREFIX, PROTOCOL_VERSION};
 
@@ -96,8 +96,15 @@ fn verify_method(
             "{label}: {EFFECT_EXTENSION} は read / write / destructive のいずれか"
         ));
     }
-    if method["params"].as_array().is_none() {
-        problems.push(format!("{label}: params が配列ではない"));
+    match method["params"].as_array() {
+        Some(params) => {
+            if !required_come_first(params) {
+                problems.push(format!(
+                    "{label}: 必須の params を任意より前に置く（OpenRPC 1.2.6）"
+                ));
+            }
+        }
+        None => problems.push(format!("{label}: params が配列ではない")),
     }
     if method["result"]["schema"].is_null() {
         problems.push(format!("{label}: result.schema が無い"));
@@ -128,37 +135,73 @@ fn compare_with_standard(
             expected[EFFECT_EXTENSION], method[EFFECT_EXTENSION]
         ));
     }
-    if expected["params"] != method["params"] {
+    if params_by_name(&expected["params"]) != params_by_name(&method["params"]) {
         problems.push(format!("{label}: params が標準契約と一致しない"));
     }
-    if expected["result"] != method["result"] {
+    if normalize_schema(&expected["result"]) != normalize_schema(&method["result"]) {
         problems.push(format!("{label}: result が標準契約と一致しない"));
     }
 }
 
-/// 名前空間の形を確かめる。`sf.` は本体の予約、それ以外は `<拡張ID>.<メソッド>` の形。
+/// 名前空間の形を確かめる。`sf.` は本体の予約（標準は `compare_with_standard` で見る）。
+/// それ以外は `<拡張ID>.<メソッド>` の形で、文字種と区切りは本体と同じ規則に従う。
 fn check_name(name: &str, label: &str, problems: &mut Vec<String>) {
     if name.starts_with(HOST_NAMESPACE_PREFIX) {
         return;
     }
-    let Some((namespace, rest)) = name.split_once('.') else {
+    if let Err(error) = validate_method_name(name) {
+        problems.push(format!("{label}: `{name}` は使えない名前（{error:?}）"));
+        return;
+    }
+    if !name.contains('.') {
         problems.push(format!(
             "{label}: `{name}` は `<拡張ID>.<メソッド>` の形ではない"
         ));
-        return;
-    };
-    let well_formed = |part: &str| {
-        !part.is_empty()
-            && part
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.')
-            && !part.starts_with(['-', '.'])
-            && !part.ends_with(['-', '.'])
-    };
-    if namespace == "sf" || !well_formed(namespace) || !well_formed(rest) {
-        problems.push(format!(
-            "{label}: `{name}` は使えない名前（拡張IDは小文字英数字と `-`）"
-        ));
+    }
+}
+
+/// params の並びは名前で比べる。並びの規則（必須を先）は `required_come_first` で別に見る。
+fn params_by_name(params: &Value) -> BTreeMap<String, (bool, Value)> {
+    params
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|param| {
+            let name = param["name"].as_str()?.to_owned();
+            let required = param["required"].as_bool().unwrap_or(false);
+            Some((name, (required, param["schema"].clone())))
+        })
+        .collect()
+}
+
+/// 必須の params が任意の params より前に並んでいるか。
+fn required_come_first(params: &[Value]) -> bool {
+    let mut seen_optional = false;
+    for param in params {
+        if param["required"].as_bool() == Some(true) {
+            if seen_optional {
+                return false;
+            }
+        } else {
+            seen_optional = true;
+        }
+    }
+    true
+}
+
+/// 意味を変えない書き方の差を消してから比べる。空の `required` 配列は無いのと同じ。
+fn normalize_schema(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .filter(|(key, item)| {
+                    !(key.as_str() == "required" && item.as_array().is_some_and(Vec::is_empty))
+                })
+                .map(|(key, item)| (key.clone(), normalize_schema(item)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(normalize_schema).collect()),
+        other => other.clone(),
     }
 }
 

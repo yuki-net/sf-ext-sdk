@@ -5,9 +5,9 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-use sf_ext_sdk::openrpc;
 use sf_ext_sdk::target;
 use sf_ext_sdk::verify::verify_document;
+use sf_ext_sdk::{lifecycle, openrpc};
 
 fn standard() -> Value {
     openrpc::document()
@@ -120,6 +120,69 @@ fn rejects_a_method_without_a_known_side_effect() {
         problems
             .iter()
             .any(|problem| problem.contains("read / write / destructive")),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn accepts_underscores_in_an_extension_method_name() {
+    let mut document = standard();
+    methods_mut(&mut document).push(extension_method("sf-ext-demo.prune_stray", "destructive"));
+    assert_eq!(verify_document(&document), Vec::<String>::new());
+}
+
+#[test]
+fn compares_standard_params_by_name_not_by_position() {
+    // 必須どうしの並びを入れ替えても、名前と schema が同じなら標準との不一致にはならない。
+    let mut document = standard();
+    let params = method_named(&mut document, target::TERM_OPEN_METHOD)["params"]
+        .as_array_mut()
+        .expect("配列");
+    params.swap(0, 1);
+    let problems = verify_document(&document);
+    assert!(
+        problems
+            .iter()
+            .all(|problem| !problem.contains("params が標準契約と一致しない")),
+        "{problems:?}"
+    );
+    assert!(problems.is_empty(), "{problems:?}");
+}
+
+#[test]
+fn rejects_an_optional_param_placed_before_a_required_one() {
+    let mut document = standard();
+    let params = method_named(&mut document, target::EXEC_START_METHOD)["params"]
+        .as_array_mut()
+        .expect("配列");
+    // 標準は [program, targetId, args, cwd]。任意の args を必須より前へ出す。
+    let args = params.remove(2);
+    params.insert(0, args);
+    let problems = verify_document(&document);
+    assert!(
+        problems
+            .iter()
+            .any(|problem| problem.contains("必須の params")),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn treats_an_empty_required_list_as_no_required_list() {
+    let mut document = standard();
+    // `shutdown` の result は required を持たない。空の required を足しても意味は同じ。
+    method_named(&mut document, lifecycle::SHUTDOWN_METHOD)["result"]["schema"]["required"] =
+        json!([]);
+    assert_eq!(verify_document(&document), Vec::<String>::new());
+}
+
+#[test]
+fn rejects_dropping_a_required_field_from_a_standard_result() {
+    let mut document = standard();
+    method_named(&mut document, target::FS_READ_METHOD)["result"]["schema"]["required"] = json!([]);
+    let problems = verify_document(&document);
+    assert!(
+        problems.iter().any(|problem| problem.contains("result")),
         "{problems:?}"
     );
 }

@@ -203,7 +203,8 @@ impl MethodCatalog {
     }
 }
 
-fn validate_method_name(name: &str) -> Result<(), InvalidMethodName> {
+/// メソッド名の文字種と区切りの規則（本体と同じ）。
+pub fn validate_method_name(name: &str) -> Result<(), InvalidMethodName> {
     if name.is_empty() {
         return Err(InvalidMethodName::Empty);
     }
