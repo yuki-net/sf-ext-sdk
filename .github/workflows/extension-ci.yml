@@ -96,6 +96,10 @@ jobs:
         run: |
           # 呼び出し側の workspace の配下で cargo を走らせると、親の workspace に属すると
           # 判定されて失敗する。検証器は workspace の外（一時領域）へコピーして動かす。
+          # 文書の path は cargo を走らせる前に絶対 path へ直す（cargo の後で相対 path が
+          # 別の場所を指さないように）。
+          DOC="$(pwd)/$OPENRPC_FILE"
+          test -f "$DOC" || { echo "::error::OpenRPC 文書がありません: $DOC"; exit 1; }
           cp -r "$GITHUB_WORKSPACE/.sf-ext-sdk" "$RUNNER_TEMP/sf-ext-sdk"
           cargo run --locked --manifest-path "$RUNNER_TEMP/sf-ext-sdk/Cargo.toml" \
-            --bin sf-ext-sdk-verify -- "$OPENRPC_FILE"
+            --bin sf-ext-sdk-verify -- "$DOC"
