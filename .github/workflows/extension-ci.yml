@@ -1,0 +1,98 @@
+name: Extension CI
+
+# 拡張リポジトリ向けの再利用 workflow。呼び出し側はタグ（または commit）で固定して参照する。
+#
+#   jobs:
+#     extension:
+#       uses: yuki-net/sf-ext-sdk/.github/workflows/extension-ci.yml@v0.1.0
+#       with:
+#         openrpc-command: cargo run --locked -p my-extension -- openrpc
+#         openrpc-file: target/openrpc.json
+#         sdk-ref: v0.1.0
+#
+# 行うこと: fmt / clippy（-D warnings）/ test。`openrpc-command` を指定したときは、
+# その出力（OpenRPC 文書）を sdk-ref の sf-ext-sdk で契約検証する。
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Cargo workspace のある directory（リポジトリ直下なら "."）
+        type: string
+        default: "."
+      rust-toolchain:
+        description: 使う Rust toolchain
+        type: string
+        default: stable
+      openrpc-command:
+        description: OpenRPC 文書を openrpc-file へ書く shell command。空なら契約検証をしない
+        type: string
+        default: ""
+      openrpc-file:
+        description: openrpc-command が書く文書の path（working-directory からの相対）
+        type: string
+        default: target/openrpc.json
+      sdk-ref:
+        description: 契約検証に使う sf-ext-sdk の tag か commit。呼び出しの参照版と揃える
+        type: string
+        default: v0.1.0
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Format, lint, test, contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      OPENRPC_COMMAND: ${{ inputs.openrpc-command }}
+      OPENRPC_FILE: ${{ inputs.openrpc-file }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ inputs.rust-toolchain }}
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ inputs.working-directory }}
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --all-targets
+
+      - name: Check out sf-ext-sdk
+        if: inputs.openrpc-command != ''
+        uses: actions/checkout@v4
+        with:
+          repository: yuki-net/sf-ext-sdk
+          ref: ${{ inputs.sdk-ref }}
+          path: ${{ runner.temp }}/sf-ext-sdk
+          persist-credentials: false
+
+      - name: Write the OpenRPC document
+        if: inputs.openrpc-command != ''
+        shell: bash
+        run: |
+          mkdir -p "$(dirname "$OPENRPC_FILE")"
+          bash -eo pipefail -c "$OPENRPC_COMMAND"
+
+      - name: Verify the OpenRPC document against the contract
+        if: inputs.openrpc-command != ''
+        shell: bash
+        run: |
+          cargo run --locked --manifest-path "$RUNNER_TEMP/sf-ext-sdk/Cargo.toml" \
+            --bin sf-ext-sdk-verify -- "$OPENRPC_FILE"
