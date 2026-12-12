@@ -80,7 +80,7 @@ jobs:
         with:
           repository: yuki-net/sf-ext-sdk
           ref: ${{ inputs.sdk-ref }}
-          path: ${{ runner.temp }}/sf-ext-sdk
+          path: .sf-ext-sdk
           persist-credentials: false
 
       - name: Write the OpenRPC document
@@ -94,5 +94,5 @@ jobs:
         if: inputs.openrpc-command != ''
         shell: bash
         run: |
-          cargo run --locked --manifest-path "$RUNNER_TEMP/sf-ext-sdk/Cargo.toml" \
+          cargo run --locked --manifest-path "$GITHUB_WORKSPACE/.sf-ext-sdk/Cargo.toml" \
             --bin sf-ext-sdk-verify -- "$OPENRPC_FILE"
