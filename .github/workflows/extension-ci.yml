@@ -87,8 +87,9 @@ jobs:
         if: inputs.openrpc-command != ''
         shell: bash
         run: |
+          # openrpc-command の標準出力を文書として openrpc-file へ書く。
           mkdir -p "$(dirname "$OPENRPC_FILE")"
-          bash -eo pipefail -c "$OPENRPC_COMMAND"
+          bash -eo pipefail -c "$OPENRPC_COMMAND" > "$OPENRPC_FILE"
 
       - name: Verify the OpenRPC document against the contract
         if: inputs.openrpc-command != ''
