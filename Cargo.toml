@@ -1,0 +1,32 @@
+[package]
+name = "sf-ext-sdk"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+repository = "https://github.com/yuki-net/sf-ext-sdk"
+description = "Extension API v2 contract for SnowFairy extensions: JSON-RPC envelope, lifecycle, method catalog, execution target, OpenRPC document and its verifier"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "sf-ext-sdk-verify"
+path = "src/bin/sf-ext-sdk-verify.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints.rust]
+missing_abi = "deny"
+non_ascii_idents = "deny"
+static_mut_refs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "deny"
+dbg_macro = "deny"
+todo = "deny"
