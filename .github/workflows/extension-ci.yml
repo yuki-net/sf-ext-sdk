@@ -94,5 +94,8 @@ jobs:
         if: inputs.openrpc-command != ''
         shell: bash
         run: |
-          cargo run --locked --manifest-path "$GITHUB_WORKSPACE/.sf-ext-sdk/Cargo.toml" \
+          # 呼び出し側の workspace の配下で cargo を走らせると、親の workspace に属すると
+          # 判定されて失敗する。検証器は workspace の外（一時領域）へコピーして動かす。
+          cp -r "$GITHUB_WORKSPACE/.sf-ext-sdk" "$RUNNER_TEMP/sf-ext-sdk"
+          cargo run --locked --manifest-path "$RUNNER_TEMP/sf-ext-sdk/Cargo.toml" \
             --bin sf-ext-sdk-verify -- "$OPENRPC_FILE"
