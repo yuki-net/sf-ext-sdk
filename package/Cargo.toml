@@ -1,0 +1,32 @@
+# 配布物（`.sfext`）の検証とパッケージング。
+# 本体が依存する `sf-ext-sdk` library に TOML・ZIP・WASM の依存を持ち込まないよう、独立した workspace にする。
+[workspace]
+
+[package]
+name = "sf-ext-package"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+repository = "https://github.com/yuki-net/sf-ext-sdk"
+description = "Validate and package SnowFairy extensions (extension.toml, .sfext)"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "component-model", "features"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[lints.rust]
+missing_abi = "deny"
+non_ascii_idents = "deny"
+static_mut_refs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "deny"
+dbg_macro = "deny"
+todo = "deny"
