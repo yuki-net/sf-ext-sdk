@@ -219,6 +219,9 @@ impl DialogRequest {
                 label: UiBinding::text(self.confirm_label.clone()),
                 action: UiAction::new(DIALOG_ACTION_CONFIRM),
                 primary: true,
+                item: None,
+                confirm: None,
+                prompt: None,
             }),
         )];
         if let Some(cancel) = &self.cancel_label {
@@ -228,6 +231,9 @@ impl DialogRequest {
                     label: UiBinding::text(cancel.clone()),
                     action: UiAction::new(DIALOG_ACTION_CANCEL),
                     primary: false,
+                    item: None,
+                    confirm: None,
+                    prompt: None,
                 }),
             ));
         }

@@ -24,8 +24,9 @@ mod values;
 pub use values::{UiActionEvent, UiBinding, UiItem, UiState, UiValue};
 
 pub use describe::{
-    DESCRIBE_METHOD, UI_CAPABILITY, UI_VERSION, UiDescribeResult, UiError, UiPanelEntry,
-    action_params, parse_describe_result, ui_methods,
+    DESCRIBE_METHOD, ENVIRONMENT_DISCARD_METHOD, ENVIRONMENT_RESOLVE_METHOD, UI_CAPABILITY,
+    UI_VERSION, UiDescribeResult, UiEffect, UiError, UiPanelEntry, UiPlacement, action_params,
+    parse_describe_result, parse_effects, ui_methods,
 };
 pub use dialog::{
     DIALOG_ACTION_CANCEL, DIALOG_ACTION_CONFIRM, DialogField, DialogOutcome, DialogRequest,
@@ -142,6 +143,22 @@ pub enum UiNodeKind {
     Form(UiForm),
     Scroll(UiScroll),
     Separator(UiSeparator),
+    /// unified diff の表示。hunk ごとの操作を持てる。
+    Diff(UiDiff),
+}
+
+/// unified diff 1 件。`action` があれば各 hunk の見出しに `action_label` の
+/// ボタンを置き、押すと item に 0 始まりの hunk 番号を返す。
+/// `item` を指定した場合は `<item>#<hunk 番号>` を返す。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UiDiff {
+    pub patch: UiBinding,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<UiAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -263,6 +280,15 @@ pub struct UiButton {
     pub action: UiAction,
     #[serde(default)]
     pub primary: bool,
+    /// リスト外のボタンが操作対象を返すためのキー。リスト項目内では項目キーが優先する。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+    /// 指定すると、Client はこの文を確認してから操作を送る。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirm: Option<String>,
+    /// 指定すると、Client はこの見出しで文字列を尋ね、`value` として送る。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

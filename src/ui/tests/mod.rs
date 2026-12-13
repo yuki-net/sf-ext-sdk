@@ -21,6 +21,9 @@ fn button(id: &str, owner: &str, action: &str) -> UiNode {
             label: UiBinding::text("Run"),
             action: UiAction::new(format!("{owner}.{action}")),
             primary: false,
+            item: None,
+            confirm: None,
+            prompt: None,
         }),
     )
 }
@@ -38,6 +41,9 @@ fn sample(owner: &str) -> PanelUi {
                         label: UiBinding::text("Refresh"),
                         action: UiAction::new(format!("{owner}.refresh")),
                         primary: false,
+                        item: None,
+                        confirm: None,
+                        prompt: None,
                     }),
                 ),
                 UiNode::new(
@@ -165,6 +171,9 @@ fn input_may_start_empty_but_labels_may_not() {
             label: UiBinding::text(""),
             action: UiAction::new(format!("{owner}.run")),
             primary: false,
+            item: None,
+            confirm: None,
+            prompt: None,
         }),
     );
     assert!(PanelUi::new(button).validate(owner).is_err());

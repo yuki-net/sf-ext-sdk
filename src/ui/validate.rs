@@ -112,6 +112,12 @@ fn walk(
         UiNodeKind::Scroll(scroll) => {
             walk(&scroll.child, depth + 1, owner, ids, count)?;
         }
+        UiNodeKind::Diff(diff) => {
+            validate_binding(&diff.patch, owner, BindingKind::InputText)?;
+            if let Some(action) = &diff.action {
+                validate_action(action.as_str(), owner)?;
+            }
+        }
         UiNodeKind::Separator(separator) => {
             validate_dimensions(node, &[separator.spacing])?;
         }
