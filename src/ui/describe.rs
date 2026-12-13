@@ -16,7 +16,10 @@ use crate::method::{MethodEffect, MethodSpec};
 pub const UI_CAPABILITY: &str = "sf.ui";
 /// `sf.ui` Capability の版。
 pub const UI_VERSION: &str = "1.0";
-/// 宣言パネルの取得。params は空で、result は PanelUi 互換 JSON の配列。
+/// 宣言パネルの取得。result は PanelUi 互換 JSON の配列。
+///
+/// params は任意の `workspaceRoot`（表示中の Workspace の絶対 path）を持つ。Workspace に
+/// 依存するパネルはこれで対象を決め、無ければ指定が必要な旨を表示する。
 pub const DESCRIBE_METHOD: &str = "sf.ui.describe";
 
 /// `sf.ui.describe` の result。`panels` の各要素は宣言と初期状態を持つ。
@@ -85,7 +88,7 @@ pub fn ui_methods() -> Vec<MethodSpec> {
         MethodEffect::Read,
         serde_json::json!({
             "type": "object",
-            "properties": {},
+            "properties": { "workspaceRoot": { "type": "string" } },
             "additionalProperties": false
         }),
         serde_json::json!({
@@ -113,7 +116,13 @@ pub fn ui_methods() -> Vec<MethodSpec> {
 
 /// 操作イベントを拡張の独自メソッドへ送る params。
 /// `action` は `PanelUi::validate` を通った `<拡張ID>.*` の名前である。
-pub fn action_params(action: &str, node: &str, item: Option<&str>, value: Option<&str>) -> Value {
+pub fn action_params(
+    action: &str,
+    node: &str,
+    item: Option<&str>,
+    value: Option<&str>,
+    workspace_root: Option<&str>,
+) -> Value {
     let mut params = serde_json::json!({
         "action": action,
         "node": node,
@@ -123,6 +132,9 @@ pub fn action_params(action: &str, node: &str, item: Option<&str>, value: Option
     }
     if let Some(value) = value {
         params["value"] = Value::String(value.to_owned());
+    }
+    if let Some(root) = workspace_root {
+        params["workspaceRoot"] = Value::String(root.to_owned());
     }
     params
 }
@@ -214,6 +226,7 @@ mod tests {
             "dev.example.ui.run",
             Some("row-1"),
             None,
+            Some("/work/repo"),
         );
         assert_eq!(
             params,
@@ -221,6 +234,7 @@ mod tests {
                 "action": "dev.example.ui.run",
                 "node": "dev.example.ui.run",
                 "item": "row-1",
+                "workspaceRoot": "/work/repo",
             })
         );
     }
