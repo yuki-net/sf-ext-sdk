@@ -1,0 +1,92 @@
+name: Extension package
+
+# `extension.toml` を持つ拡張（データ専用を含む）向けの再利用 workflow。
+# 検証して `.sfext` を作り、`publish: true` かつ tag の実行なら GitHub Release へ上げる。
+#
+#   jobs:
+#     package:
+#       uses: yuki-net/sf-ext-sdk/.github/workflows/package-ci.yml@<commit>
+#       with:
+#         sdk-ref: <commit>
+#
+# `permissions` は宣言しない。Release を上げる呼び出し側が `contents: write` を与える。
+
+on:
+  workflow_call:
+    inputs:
+      sdk-ref:
+        description: 検証に使う sf-ext-sdk の tag か commit。呼び出しの参照版と揃える
+        type: string
+        required: true
+      working-directory:
+        description: extension.toml のある directory
+        type: string
+        default: "."
+      build-command:
+        description: 検証の前に実行する shell command（WASM component を作り entry の path へ置くなど）
+        type: string
+        default: ""
+      publish:
+        description: tag の実行で、.sfext と SHA256SUMS を GitHub Release へ上げる
+        type: boolean
+        default: false
+
+jobs:
+  package:
+    name: Validate and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out sf-ext-sdk
+        uses: actions/checkout@v4
+        with:
+          repository: yuki-net/sf-ext-sdk
+          ref: ${{ inputs.sdk-ref }}
+          path: .sf-ext-sdk
+          persist-credentials: false
+
+      # 呼び出し側の Cargo workspace に巻き込まれないよう、workspace の外へ出してから build する。
+      - name: Build the packager
+        run: |
+          mv .sf-ext-sdk "$RUNNER_TEMP/sf-ext-sdk"
+          cargo build --release --locked --manifest-path "$RUNNER_TEMP/sf-ext-sdk/package/Cargo.toml"
+
+      - name: Build the extension
+        if: inputs.build-command != ''
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          BUILD_COMMAND: ${{ inputs.build-command }}
+        run: bash -eo pipefail -c "$BUILD_COMMAND"
+
+      - name: Validate and pack
+        env:
+          SOURCE: ${{ inputs.working-directory }}
+        run: |
+          "$RUNNER_TEMP/sf-ext-sdk/package/target/release/sf-ext-package" pack "$SOURCE" "$RUNNER_TEMP/dist"
+          (cd "$RUNNER_TEMP/dist" && sha256sum -- *.sfext > SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sfext
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+
+      - name: Upload to GitHub Release
+        if: inputs.publish && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SOURCE: ${{ inputs.working-directory }}
+        run: |
+          VERSION="$("$RUNNER_TEMP/sf-ext-sdk/package/target/release/sf-ext-package" check "$SOURCE" | jq -r .version)"
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::tag ($TAG) が extension.toml の version (v$VERSION) と一致しません"
+            exit 1
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+          gh release upload "$TAG" "$RUNNER_TEMP"/dist/* --clobber --repo "$GITHUB_REPOSITORY"
