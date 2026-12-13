@@ -7,7 +7,7 @@ fn document_describes_every_host_method_with_an_effect() {
     assert_eq!(document["info"]["version"], json!(PROTOCOL_VERSION));
     let methods = document["methods"].as_array().unwrap();
     assert_eq!(methods.len(), contract().len());
-    assert_eq!(methods.len(), 17, "2 lifecycle + 15 target");
+    assert_eq!(methods.len(), 18, "2 lifecycle + 15 target + 1 ui");
     for method in methods {
         let name = method["name"].as_str().unwrap();
         assert!(name.starts_with("sf."), "{name}");

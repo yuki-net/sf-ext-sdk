@@ -8,7 +8,7 @@
 use serde_json::{Value, json};
 
 use crate::method::{MethodCatalog, MethodEffect, MethodScope, MethodSpec, NotificationSpec};
-use crate::{PROTOCOL_VERSION, lifecycle, target};
+use crate::{PROTOCOL_VERSION, lifecycle, target, ui};
 
 /// 出力する OpenRPC の版。
 pub const OPENRPC_VERSION: &str = "1.2.6";
@@ -24,6 +24,7 @@ pub fn contract() -> MethodCatalog {
     for spec in lifecycle::lifecycle_methods()
         .into_iter()
         .chain(target::target_methods())
+        .chain(ui::ui_methods())
     {
         catalog
             .insert(&scope, spec)

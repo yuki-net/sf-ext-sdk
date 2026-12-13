@@ -140,6 +140,11 @@ impl CapabilityVersions {
         self.get("sf.target").is_some()
     }
 
+    /// 拡張が `sf.ui` を実装すると宣言しているか。
+    pub fn implements_ui(&self) -> bool {
+        self.get("sf.ui").is_some()
+    }
+
     /// 宣言済みの版を解決する。Host 側の要求版と一致しなければ接続しない。
     pub fn require(&self, name: &str, expected: &str) -> Result<(), LifecycleError> {
         match self.get(name) {
