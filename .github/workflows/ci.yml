@@ -32,3 +32,6 @@ jobs:
 
       - name: Test
         run: cargo test --locked --all-targets
+
+      - name: Packaging tool tests
+        run: python3 -m unittest discover -s tools -p "test_*.py"

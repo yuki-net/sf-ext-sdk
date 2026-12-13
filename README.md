@@ -13,6 +13,7 @@ SnowFairy の拡張（Extension API v2）の共通契約。本体（`yuki-net/sn
 | `lifecycle` | `sf.lifecycle.init`（プロトコル版と capability の交渉）と `shutdown` |
 | `method` | メソッド名の名前空間（`MethodScope`）、副作用属性、カタログ |
 | `target` | `sf.target.*`（一覧・作成・実行・端末・fs・git・ポート）と通知 |
+| `ui` | 宣言 UI（`PanelUi` の型と検証）と `sf.ui.describe` |
 | `openrpc` | 本体標準契約の OpenRPC 文書（`document()`）と拡張の文書 |
 | `verify` | 拡張が出力した OpenRPC 文書を契約と照合する（`verify_document`） |
 
@@ -33,25 +34,28 @@ cargo run --bin sf-ext-sdk-verify -- path/to/openrpc.json   # 0: 適合 / 1: 問
 ```yaml
 jobs:
   extension:
-    uses: yuki-net/sf-ext-sdk/.github/workflows/extension-ci.yml@v0.1.0
+    uses: yuki-net/sf-ext-sdk/.github/workflows/extension-ci.yml@v0.2.0
     with:
       openrpc-command: cargo run --locked -p my-extension -- openrpc
       openrpc-file: target/openrpc.json
-      sdk-ref: v0.1.0
+      sdk-ref: v0.2.0
+      package-command: ./scripts/assemble.sh   # extension.json と files を揃える
+      package-directory: target/package
+      package-name: my-extension
 ```
 
-fmt（`--check`）、clippy（`-D warnings`）、test、そして `openrpc-command` が出力した文書の契約検証を行う。`sdk-ref` は呼び出しの参照版と揃える。
+fmt（`--check`）、clippy（`-D warnings`）、test、そして `openrpc-command` が出力した文書の契約検証を行う。`package-directory` を指定したときは `tools/package.py` で未署名の `.snowfairy` を作り、artifact として上げる。署名と配布（GitHub Releases、`sf-ext-catalog`）は拡張リポジトリ側の工程。`sdk-ref` は呼び出しの参照版と揃える。
 
 ## 版の扱い
 
 - 公開の版はタグ（`vX.Y.Z`）で固定して参照する。動く枝（`main`）を直接参照しない。
 - 契約（ワイヤー型・標準メソッドの副作用属性・params）を変えたら minor 以上を上げ、参照側（本体と各拡張）を同じタグへ揃えてから出す。
-- Cargo からは `sf-ext-sdk = { git = "https://github.com/yuki-net/sf-ext-sdk", tag = "v0.1.0" }` で使う。
+- Cargo からは `sf-ext-sdk = { git = "https://github.com/yuki-net/sf-ext-sdk", tag = "v0.2.0" }` で使う。
 
 ## 移行の状況
 
-- `sf-ext-sandbox`: 独自の契約ミラー（`sf-ext-sandbox-protocol`）を持つ。CI は本リポジトリの再利用 workflow と検証を使う。型の置き換えは、拡張固有のメソッド（egress・spec・recipe・宣言 UI）を SDK に入れるかどうかの判断を経てから行う。
-- `yuki-net/snowfairy`: `crates/sf-extension-api/src/v2/` が本 SDK の元になった正本。本体側の参照切り替えは、#630 / #634 の v2 実装が落ち着いてから行う（移行パス。今回は実施しない）。
+- `yuki-net/snowfairy`: v2 の契約は本 SDK が正本で、`sf-extension-api::v2` はタグ固定で再エクスポートする（`PanelUi` の型は本体の `sf-protocol` にもあり、同じ JSON 形を保つ）。
+- `sf-ext-sandbox`: 独自の契約ミラー（`sf-ext-sandbox-protocol`）を持つ。再利用 workflow と検証を使い、ミラーが SDK と同じ形で読めることをテストで確かめる。拡張固有のメソッドは拡張側に残す。
 
 ## 開発
 
