@@ -39,7 +39,7 @@ pub const PANEL_UI_CONTRACT: &str = "snowfairy.extension.panel";
 pub const PANEL_UI_VERSION: &str = "1.0.0";
 pub const PANEL_UI_SCHEMA: u32 = 1;
 /// 1 パネルで描画できるノード数。大量リストは専用ビューに残す。
-pub const MAX_PANEL_UI_NODES: usize = 1024;
+pub const MAX_PANEL_UI_NODES: usize = 4096;
 /// 1 つの list / tree が描画時に展開する最大行数。超過分は切り捨てる。
 pub const MAX_PANEL_UI_ROWS: usize = 256;
 /// ツリーの最大深さ。テンプレート内の入れ子も含む。
