@@ -12,6 +12,8 @@ name: Extension CI
 #
 # 行うこと: fmt / clippy（-D warnings）/ test。`openrpc-command` を指定したときは、
 # その出力（OpenRPC 文書）を sdk-ref の sf-ext-sdk で契約検証する。
+#
+# package（`.sfext`）の生成は package-ci.yml が担う。ここでは作らない。
 
 on:
   workflow_call:
@@ -32,18 +34,6 @@ on:
         description: openrpc-command が書く文書の path（working-directory からの相対）
         type: string
         default: target/openrpc.json
-      package-command:
-        description: package の中身（extension.json と files）を package-directory に揃える shell command
-        type: string
-        default: ""
-      package-directory:
-        description: package にする directory（working-directory からの相対）。空なら package を作らない
-        type: string
-        default: ""
-      package-name:
-        description: 出力する package の名前（拡張子なし）。artifact 名にも使う
-        type: string
-        default: extension
       sdk-ref:
         description: 契約検証に使う sf-ext-sdk の tag か commit。呼び出しの参照版と揃える
         type: string
@@ -120,22 +110,3 @@ jobs:
           cargo run --locked --manifest-path "$RUNNER_TEMP/sf-ext-sdk/Cargo.toml" \
             --bin sf-ext-sdk-verify -- "$DOC"
 
-      - name: Assemble the package contents
-        if: inputs.package-directory != '' && inputs.package-command != ''
-        shell: bash
-        run: bash -eo pipefail -c "$PACKAGE_COMMAND"
-
-      - name: Build the extension package
-        if: inputs.package-directory != ''
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.sf-ext-sdk/tools/package.py" \
-            "$PACKAGE_DIRECTORY" "$RUNNER_TEMP/dist/$PACKAGE_NAME.snowfairy"
-
-      - name: Upload the extension package
-        if: inputs.package-directory != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ inputs.package-name }}
-          path: ${{ runner.temp }}/dist/${{ inputs.package-name }}.snowfairy
-          if-no-files-found: error

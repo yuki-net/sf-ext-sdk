@@ -42,6 +42,3 @@ jobs:
 
       - name: Packager test
         run: cargo test --locked --manifest-path package/Cargo.toml --all-targets
-
-      - name: Packaging tool tests
-        run: python3 -m unittest discover -s tools -p "test_*.py"

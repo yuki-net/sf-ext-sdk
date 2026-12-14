@@ -44,7 +44,7 @@ jobs:
       package-name: my-extension
 ```
 
-fmt（`--check`）、clippy（`-D warnings`）、test、そして `openrpc-command` が出力した文書の契約検証を行う。`package-directory` を指定したときは `tools/package.py` で未署名の `.snowfairy` を作り、artifact として上げる。署名と配布（GitHub Releases、`sf-ext-catalog`）は拡張リポジトリ側の工程。`sdk-ref` は呼び出しの参照版と揃える。
+fmt（`--check`）、clippy（`-D warnings`）、test、そして `openrpc-command` が出力した文書の契約検証を行う。package（`.sfext`）の生成は `package-ci.yml` が担う。署名と配布（GitHub Releases、`sf-ext-catalog`）は拡張リポジトリ側の工程。`sdk-ref` は呼び出しの参照版と揃える。
 
 ## 版の扱い
 
