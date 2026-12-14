@@ -8,7 +8,7 @@ mod manifest;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
-use std::path::{Component, Path};
+use std::path::Path;
 
 pub use manifest::{
     Capability, ENTRY, FileEntry, KIND, Localization, MANIFEST_NAME, NATIVE_DIRECTORY,
@@ -231,11 +231,6 @@ fn read_member(root: &Path, name: &str, limit: u64) -> Result<Vec<u8>, String> {
     let mut current = root.to_path_buf();
     for part in name.split('/') {
         current.push(part);
-    }
-    for component in current.components() {
-        if matches!(component, Component::ParentDir) {
-            return Err(format!("{name:?} は展開先の外を指す"));
-        }
     }
     let mut walked = root.to_path_buf();
     for part in name.split('/') {
