@@ -4,11 +4,11 @@ name: Extension CI
 #
 #   jobs:
 #     extension:
-#       uses: yuki-net/sf-ext-sdk/.github/workflows/extension-ci.yml@v0.2.0
+#       uses: yuki-net/sf-ext-sdk/.github/workflows/extension-ci.yml@v0.3.1
 #       with:
 #         openrpc-command: cargo run --locked -p my-extension -- openrpc
 #         openrpc-file: target/openrpc.json
-#         sdk-ref: v0.2.0
+#         sdk-ref: v0.3.1
 #
 # 行うこと: fmt / clippy（-D warnings）/ test。`openrpc-command` を指定したときは、
 # その出力（OpenRPC 文書）を sdk-ref の sf-ext-sdk で契約検証する。
@@ -37,7 +37,7 @@ on:
       sdk-ref:
         description: 契約検証に使う sf-ext-sdk の tag か commit。呼び出しの参照版と揃える
         type: string
-        default: v0.2.0
+        default: v0.3.1
 
 permissions:
   contents: read
@@ -53,9 +53,6 @@ jobs:
     env:
       OPENRPC_COMMAND: ${{ inputs.openrpc-command }}
       OPENRPC_FILE: ${{ inputs.openrpc-file }}
-      PACKAGE_COMMAND: ${{ inputs.package-command }}
-      PACKAGE_DIRECTORY: ${{ inputs.package-directory }}
-      PACKAGE_NAME: ${{ inputs.package-name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,7 +77,7 @@ jobs:
         run: cargo test --locked --all-targets
 
       - name: Check out sf-ext-sdk
-        if: inputs.openrpc-command != '' || inputs.package-directory != ''
+        if: inputs.openrpc-command != ''
         uses: actions/checkout@v4
         with:
           repository: yuki-net/sf-ext-sdk
