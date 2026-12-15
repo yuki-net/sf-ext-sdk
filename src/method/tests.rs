@@ -133,3 +133,34 @@ fn destructive_methods_require_confirmation() {
         "\"destructive\""
     );
 }
+
+#[test]
+fn mcp_exposure_is_opt_in_and_extension_only() {
+    let scope = MethodScope::extension("dev.example").unwrap();
+    let exposed = spec("dev.example.run", MethodEffect::Write).with_mcp(McpExposure {
+        title: Some("Run".into()),
+        description: None,
+    });
+    let mut catalog = MethodCatalog::new();
+    catalog.insert(&scope, exposed.clone()).unwrap();
+    catalog
+        .insert(&scope, spec("dev.example.internal", MethodEffect::Read))
+        .unwrap();
+    assert!(catalog.get("dev.example.run").unwrap().mcp.is_some());
+    assert!(catalog.get("dev.example.internal").unwrap().mcp.is_none());
+
+    let wire = serde_json::to_value(&exposed).unwrap();
+    assert_eq!(wire["mcp"], json!({ "title": "Run" }));
+    let plain = serde_json::to_value(spec("dev.example.x", MethodEffect::Read)).unwrap();
+    assert!(plain.get("mcp").is_none());
+    let old: MethodSpec = serde_json::from_value(plain).unwrap();
+    assert!(old.mcp.is_none());
+
+    let host_exposed = spec("sf.target.list", MethodEffect::Read).with_mcp(McpExposure::default());
+    assert_eq!(
+        MethodCatalog::new()
+            .insert(&MethodScope::Host, host_exposed)
+            .unwrap_err(),
+        InvalidMethodName::McpOnHostMethod
+    );
+}
