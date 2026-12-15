@@ -164,3 +164,81 @@ fn mcp_exposure_is_opt_in_and_extension_only() {
         InvalidMethodName::McpOnHostMethod
     );
 }
+
+fn exposed(name: &str, params: serde_json::Value, summary: &str) -> MethodSpec {
+    MethodSpec::new(name, MethodEffect::Write, params, json!({}), summary)
+        .with_mcp(McpExposure::default())
+}
+
+#[test]
+fn mcp_exposure_requires_object_params() {
+    let scope = MethodScope::extension("dev.example").unwrap();
+    let mut catalog = MethodCatalog::new();
+    assert_eq!(
+        catalog
+            .insert(&scope, exposed("dev.example.run", json!({}), "run"))
+            .unwrap_err(),
+        InvalidMethodName::McpParamsNotObject
+    );
+    assert_eq!(
+        catalog
+            .insert(
+                &scope,
+                exposed("dev.example.run", json!({ "type": "array" }), "run")
+            )
+            .unwrap_err(),
+        InvalidMethodName::McpParamsNotObject
+    );
+    // 公開しないメソッドは params の形を問わない。
+    catalog
+        .insert(
+            &scope,
+            MethodSpec::new(
+                "dev.example.raw",
+                MethodEffect::Read,
+                json!({}),
+                json!({}),
+                "x",
+            ),
+        )
+        .unwrap();
+}
+
+#[test]
+fn mcp_exposure_requires_a_description() {
+    let scope = MethodScope::extension("dev.example").unwrap();
+    let object = json!({ "type": "object" });
+    let mut catalog = MethodCatalog::new();
+    assert_eq!(
+        catalog
+            .insert(&scope, exposed("dev.example.run", object.clone(), "  "))
+            .unwrap_err(),
+        InvalidMethodName::McpDescriptionEmpty
+    );
+    // mcp.description があれば summary が空でもよい。
+    let described = MethodSpec::new(
+        "dev.example.run",
+        MethodEffect::Write,
+        object,
+        json!({}),
+        "",
+    )
+    .with_mcp(McpExposure {
+        title: None,
+        description: Some("Run it".into()),
+    });
+    catalog.insert(&scope, described).unwrap();
+}
+
+#[test]
+fn mcp_exposure_limits_the_public_name() {
+    let scope = MethodScope::extension("dev.example").unwrap();
+    let name = format!("dev.example.{}", "a".repeat(60));
+    let mut catalog = MethodCatalog::new();
+    assert_eq!(
+        catalog
+            .insert(&scope, exposed(&name, json!({ "type": "object" }), "run"))
+            .unwrap_err(),
+        InvalidMethodName::McpPublicNameTooLong
+    );
+}

@@ -11,6 +11,7 @@
 
 pub mod jsonrpc;
 pub mod lifecycle;
+pub mod mcp;
 pub mod method;
 pub mod openrpc;
 pub mod target;

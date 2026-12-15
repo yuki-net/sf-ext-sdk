@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, error::Error, fmt};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::HOST_NAMESPACE_PREFIX;
+use crate::{HOST_NAMESPACE_PREFIX, mcp::public_name};
 
 /// メソッド名の最大 byte 数。
 pub const MAX_METHOD_BYTES: usize = 128;
@@ -201,6 +201,9 @@ impl MethodCatalog {
         if spec.mcp.is_some() && matches!(scope, MethodScope::Host) {
             return Err(InvalidMethodName::McpOnHostMethod);
         }
+        if let (Some(mcp), MethodScope::Extension(id)) = (&spec.mcp, scope) {
+            validate_mcp_exposure(id, &spec, mcp)?;
+        }
         if self.methods.contains_key(&spec.name) {
             return Err(InvalidMethodName::Duplicate);
         }
@@ -227,6 +230,23 @@ impl MethodCatalog {
     pub fn is_empty(&self) -> bool {
         self.methods.is_empty()
     }
+}
+
+/// MCP ツールとして公開できる形か。クライアントが入力スキーマと説明を要求するため。
+fn validate_mcp_exposure(
+    extension_id: &str,
+    spec: &MethodSpec,
+    mcp: &McpExposure,
+) -> Result<(), InvalidMethodName> {
+    if spec.params.get("type").and_then(Value::as_str) != Some("object") {
+        return Err(InvalidMethodName::McpParamsNotObject);
+    }
+    let description = mcp.description.as_deref().unwrap_or(&spec.summary);
+    if description.trim().is_empty() {
+        return Err(InvalidMethodName::McpDescriptionEmpty);
+    }
+    public_name(extension_id, &spec.name).map_err(|_| InvalidMethodName::McpPublicNameTooLong)?;
+    Ok(())
 }
 
 /// メソッド名の文字種と区切りの規則（本体と同じ）。
@@ -268,6 +288,12 @@ pub enum InvalidMethodName {
     Duplicate,
     /// 本体標準（`sf.*`）のメソッドに MCP 公開を宣言した。
     McpOnHostMethod,
+    /// MCP 公開メソッドの `params` が `type: object` ではない。
+    McpParamsNotObject,
+    /// MCP 公開メソッドに説明がない（`mcp.description` も `summary` も空）。
+    McpDescriptionEmpty,
+    /// MCP の公開名が上限を超える。
+    McpPublicNameTooLong,
 }
 
 impl fmt::Display for InvalidMethodName {
@@ -287,6 +313,15 @@ impl fmt::Display for InvalidMethodName {
             }
             Self::Duplicate => "method is already declared",
             Self::McpOnHostMethod => "host-defined methods cannot declare an MCP exposure",
+            Self::McpParamsNotObject => {
+                "an MCP-exposed method must declare params as a JSON Schema with \"type\": \"object\""
+            }
+            Self::McpDescriptionEmpty => {
+                "an MCP-exposed method needs a non-empty summary or mcp.description"
+            }
+            Self::McpPublicNameTooLong => {
+                "the MCP public name '<extension id>__<method>' exceeds the length limit; shorten the method name"
+            }
         };
         formatter.write_str(message)
     }
