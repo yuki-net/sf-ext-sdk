@@ -35,5 +35,6 @@ pub use lifecycle::{
     CapabilityVersions, INIT_METHOD, LifecycleInitParams, LifecycleInitResult, SHUTDOWN_METHOD,
 };
 pub use method::{
-    InvalidMethodName, MethodCatalog, MethodEffect, MethodScope, MethodSpec, NotificationSpec,
+    InvalidMethodName, McpExposure, MethodCatalog, MethodEffect, MethodScope, MethodSpec,
+    NotificationSpec,
 };

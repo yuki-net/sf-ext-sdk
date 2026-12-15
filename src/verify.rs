@@ -14,7 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::method::{MethodEffect, validate_method_name};
-use crate::openrpc::{self, EFFECT_EXTENSION, NOTIFICATIONS_EXTENSION, OPENRPC_VERSION};
+use crate::openrpc::{
+    self, EFFECT_EXTENSION, MCP_EXTENSION, NOTIFICATIONS_EXTENSION, OPENRPC_VERSION,
+};
 use crate::{HOST_NAMESPACE_PREFIX, PROTOCOL_VERSION};
 
 /// 文書を検証し、見つかった問題を返す。空なら契約に適合する。
@@ -96,6 +98,7 @@ fn verify_method(
             "{label}: {EFFECT_EXTENSION} は read / write / destructive のいずれか"
         ));
     }
+    verify_mcp(&label, name, method, problems);
     match method["params"].as_array() {
         Some(params) => {
             if !required_come_first(params) {
@@ -112,6 +115,27 @@ fn verify_method(
 
     if name.starts_with(HOST_NAMESPACE_PREFIX) {
         compare_with_standard(&label, name, method, standard, problems);
+    }
+}
+
+/// `x-snowfairy-mcp` の形を確かめる。本体標準（`sf.*`）には付けられない。
+fn verify_mcp(label: &str, name: &str, method: &Value, problems: &mut Vec<String>) {
+    let Some(mcp) = method.get(MCP_EXTENSION) else {
+        return;
+    };
+    if name.starts_with(HOST_NAMESPACE_PREFIX) {
+        problems.push(format!("{label}: `sf.*` は {MCP_EXTENSION} を宣言できない"));
+    }
+    let Some(object) = mcp.as_object() else {
+        problems.push(format!("{label}: {MCP_EXTENSION} が object ではない"));
+        return;
+    };
+    for (key, value) in object {
+        if !matches!(key.as_str(), "title" | "description") || !value.is_string() {
+            problems.push(format!(
+                "{label}: {MCP_EXTENSION} は文字列の title / description だけを持てる（`{key}`）"
+            ));
+        }
     }
 }
 

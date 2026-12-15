@@ -14,6 +14,8 @@ use crate::{PROTOCOL_VERSION, lifecycle, target, ui};
 pub const OPENRPC_VERSION: &str = "1.2.6";
 /// 副作用属性の拡張キー。
 pub const EFFECT_EXTENSION: &str = "x-snowfairy-effect";
+/// MCP ツールとしての公開宣言を載せる拡張キー。宣言したメソッドだけに付く。
+pub const MCP_EXTENSION: &str = "x-snowfairy-mcp";
 /// 通知一覧を載せる拡張キー。OpenRPC は通知を持たない。
 pub const NOTIFICATIONS_EXTENSION: &str = "x-snowfairy-notifications";
 
@@ -64,7 +66,7 @@ pub fn document() -> Value {
 }
 
 fn method_document(spec: &MethodSpec) -> Value {
-    json!({
+    let mut document = json!({
         "name": spec.name,
         "summary": spec.summary,
         "params": params(&spec.params),
@@ -73,7 +75,11 @@ fn method_document(spec: &MethodSpec) -> Value {
             "schema": spec.result,
         },
         EFFECT_EXTENSION: spec.effect.as_str(),
-    })
+    });
+    if let Some(mcp) = &spec.mcp {
+        document[MCP_EXTENSION] = serde_json::to_value(mcp).expect("McpExposure is plain data");
+    }
+    document
 }
 
 /// 拡張が宣言した独自メソッド（`<拡張ID>.*`）の OpenRPC 文書。

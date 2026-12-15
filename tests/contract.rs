@@ -265,3 +265,44 @@ fn cli_exits_two_on_usage_error() {
         .expect("CLI が動く");
     assert_eq!(status.code(), Some(2));
 }
+
+#[test]
+fn mcp_exposure_is_verified_and_round_trips_through_the_document() {
+    let mut document = standard();
+    let mut method = extension_method("dev.example.run", "write");
+    method["x-snowfairy-mcp"] = json!({"title": "Run"});
+    methods_mut(&mut document).push(method);
+    assert_eq!(verify_document(&document), Vec::<String>::new());
+
+    let mut bad = standard();
+    let mut method = extension_method("dev.example.run", "write");
+    method["x-snowfairy-mcp"] = json!({"title": 1, "tool": "x"});
+    methods_mut(&mut bad).push(method);
+    assert_eq!(verify_document(&bad).len(), 2);
+
+    let mut host = standard();
+    method_named(&mut host, "sf.target.list")["x-snowfairy-mcp"] = json!({});
+    assert!(
+        verify_document(&host)
+            .iter()
+            .any(|problem| problem.contains("x-snowfairy-mcp"))
+    );
+
+    let scope = sf_ext_sdk::MethodScope::extension("dev.example").unwrap();
+    let mut catalog = sf_ext_sdk::MethodCatalog::new();
+    catalog
+        .insert(
+            &scope,
+            sf_ext_sdk::MethodSpec::new(
+                "dev.example.run",
+                sf_ext_sdk::MethodEffect::Write,
+                json!({"type": "object"}),
+                json!({"type": "object"}),
+                "run",
+            )
+            .with_mcp(sf_ext_sdk::McpExposure::default()),
+        )
+        .unwrap();
+    let document = openrpc::extension_document("dev.example", &catalog);
+    assert_eq!(document["methods"][0]["x-snowfairy-mcp"], json!({}));
+}

@@ -111,6 +111,19 @@ impl MethodScope {
     }
 }
 
+/// MCP ツールとして公開する宣言。宣言したメソッドだけが公開され、
+/// 宣言の無いメソッド（UI 用の内部メソッドなど）は公開されない。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpExposure {
+    /// ツールの表示名。省略時は呼び出し側がメソッド名から作る。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// ツールの説明。省略時は `MethodSpec::summary` を使う。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
 /// 1 メソッド分の契約。`params` と `result` は JSON Schema の object。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MethodSpec {
@@ -119,6 +132,9 @@ pub struct MethodSpec {
     pub params: Value,
     pub result: Value,
     pub summary: String,
+    /// MCP ツールとして公開するときだけ宣言する。`sf.*` には付けられない。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp: Option<McpExposure>,
 }
 
 impl MethodSpec {
@@ -135,7 +151,14 @@ impl MethodSpec {
             params,
             result,
             summary: summary.into(),
+            mcp: None,
         }
+    }
+
+    /// MCP ツールとして公開する。
+    pub fn with_mcp(mut self, mcp: McpExposure) -> Self {
+        self.mcp = Some(mcp);
+        self
     }
 }
 
@@ -175,6 +198,9 @@ impl MethodCatalog {
         spec: MethodSpec,
     ) -> Result<(), InvalidMethodName> {
         scope.allows(&spec.name)?;
+        if spec.mcp.is_some() && matches!(scope, MethodScope::Host) {
+            return Err(InvalidMethodName::McpOnHostMethod);
+        }
         if self.methods.contains_key(&spec.name) {
             return Err(InvalidMethodName::Duplicate);
         }
@@ -240,6 +266,8 @@ pub enum InvalidMethodName {
     OutsideScope,
     /// 同じ名前を二重に登録した。
     Duplicate,
+    /// 本体標準（`sf.*`）のメソッドに MCP 公開を宣言した。
+    McpOnHostMethod,
 }
 
 impl fmt::Display for InvalidMethodName {
@@ -258,6 +286,7 @@ impl fmt::Display for InvalidMethodName {
                 "an extension may only define methods inside its own '<id>.' namespace"
             }
             Self::Duplicate => "method is already declared",
+            Self::McpOnHostMethod => "host-defined methods cannot declare an MCP exposure",
         };
         formatter.write_str(message)
     }
