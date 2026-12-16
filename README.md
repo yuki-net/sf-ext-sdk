@@ -34,16 +34,16 @@ cargo run --bin sf-ext-sdk-verify -- path/to/openrpc.json   # 0: 適合 / 1: 問
 ```yaml
 jobs:
   extension:
-    uses: yuki-net/sf-ext-sdk/.github/workflows/extension-ci.yml@v0.3.1
+    uses: yuki-net/sf-ext-sdk/.github/workflows/extension-ci.yml@v0.4.0
     with:
       openrpc-command: cargo run --locked -p my-extension -- openrpc
       openrpc-file: target/openrpc.json
-      sdk-ref: v0.3.1
+      sdk-ref: v0.4.0
   package:
     # .sfext の検証と生成。publish: true で tag 実行時に Release へ上げる。
-    uses: yuki-net/sf-ext-sdk/.github/workflows/package-ci.yml@v0.3.1
+    uses: yuki-net/sf-ext-sdk/.github/workflows/package-ci.yml@v0.4.0
     with:
-      sdk-ref: v0.3.1
+      sdk-ref: v0.4.0
 ```
 
 fmt（`--check`）、clippy（`-D warnings`）、test、そして `openrpc-command` が出力した文書の契約検証を行う。package（`.sfext`）の検証・生成は `package-ci.yml` が担う（source manifest は `extension.toml`）。署名と配布（GitHub Releases、`sf-ext-catalog`）は拡張リポジトリ側の工程。`sdk-ref` は呼び出しの参照版と揃える。
@@ -52,7 +52,7 @@ fmt（`--check`）、clippy（`-D warnings`）、test、そして `openrpc-comma
 
 - 公開の版はタグ（`vX.Y.Z`）で固定して参照する。動く枝（`main`）を直接参照しない。
 - 契約（ワイヤー型・標準メソッドの副作用属性・params）を変えたら minor 以上を上げ、参照側（本体と各拡張）を同じタグへ揃えてから出す。
-- Cargo からは `sf-ext-sdk = { git = "https://github.com/yuki-net/sf-ext-sdk", tag = "v0.3.1" }` で使う。
+- Cargo からは `sf-ext-sdk = { git = "https://github.com/yuki-net/sf-ext-sdk", tag = "v0.4.0" }` で使う。
 
 ## 移行の状況
 
